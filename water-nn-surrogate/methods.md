@@ -21,11 +21,11 @@ A one-hidden-layer neural network with random weights becomes a Gaussian process
 |---|---|---|
 | Inputs | σ<sub>O</sub>, ε<sub>O</sub>, q<sub>H</sub>, T scaled to [0, 1] | identical to the Gaussian process, for a fair comparison |
 | Outputs | density and ln *D* from one shared network | both properties arise from the same intermolecular forces |
-| Size | 4–16–16–2 (386 weights); width and depth tuned by grouped cross-validation | 83 runs × 2 outputs = 166 targets, so the network must stay small |
+| Size | 4–16–16–2 (386 weights), chosen by 5-fold CV on the 41 initial runs over width {8, 16, 32} × depth {1, 2} | depth 2 beat depth 1 in every case; width 32 was no better than 16 (z-RMSE 0.051 vs. 0.052), so the smaller network was kept |
 | Activation | tanh | the property surfaces are smooth; ReLU gives piecewise-linear kinks |
 | Loss | mean-squared error on standardized outputs | replicate noise is tiny relative to the spread of the data |
-| Regularization | L2 weight decay; epoch budget chosen by inner cross-validation | too few points to hold out an early-stopping set |
-| Optimizer | Adam, full batch | the whole dataset fits in one batch |
+| Regularization | L2 weight decay 10⁻⁴ (searched 0, 10⁻⁵, 10⁻⁴, 10⁻³, 10⁻²); 8,000 full-batch steps | tuned only on the 41 initial runs, so the adaptive batches remain a true forecast; steps chosen where 50 % more training improved validation error by < 5 % |
+| Optimizer | Adam (learning rate 3×10⁻³), full batch | the whole dataset fits in one batch |
 | Uncertainty | 10-member deep ensemble; σ²<sub>total</sub> = σ²<sub>ensemble</sub> + σ²<sub>MD</sub> | gives error bars comparable to the Gaussian process |
 | Baselines | training mean, linear regression, Gaussian process (Matérn-5/2) | measure the value of nonlinearity and of a finite network |
 
@@ -34,9 +34,12 @@ A one-hidden-layer neural network with random weights becomes a Gaussian process
 *Four inputs, eight tanh units, and a sigmoid output giving the probability that a parameter set is liquid.*
 
 
-The classifier uses class-weighted binary cross-entropy (non-liquid weighted ≈ 12×) so that the rare class is not ignored. It is compared against logistic regression, i.e. the same network without a hidden layer. Metrics: confusion matrix, recall and precision on the non-liquid class, and ROC-AUC.
+The classifier uses class-weighted binary cross-entropy (non-liquid weighted ≈ 12×) so that the rare class is not ignored. It is compared against logistic regression, i.e. the same network without a hidden layer. Hyperparameters were fixed in advance (8 tanh units, weight decay 10⁻³, 3,000 steps, 5-network ensemble) because with only 7 positive examples a hyperparameter search would overfit the validation folds. Metrics: confusion matrix, recall and precision on the non-liquid class, and ROC-AUC.
 
 ## Evaluation
 ![Evaluation design]({{ '/water-nn-surrogate/figures/M4_evaluation_design.png' | relative_url }})
-*A prospective round-by-round test, grouped 5-fold cross-validation for regression, and leave-one-group-out cross-validation for the classifier.*
+*A prospective round-by-round test, 5-fold cross-validation for regression on the 65 runs the Gaussian process was trained on, and 7 stratified group folds for the classifier (one non-liquid run per fold; replicates kept together). The 18 replicate runs are held out entirely as an extra test set.*
 
+
+## Implementation note
+Training one small network with `model.fit` costs about 30 ms of Keras overhead per epoch. To make ensembles practical on a laptop CPU, the 10 ensemble members are built side by side in one Keras model with no shared weights, and the summed loss leaves each member's gradient unchanged. The full batch is repeated so that many optimizer steps run per call. This is mathematically identical to training 10 separate networks and about 60× faster per network. Code: [nn_water.py]({{ '/water-nn-surrogate/code/nn_water.py' | relative_url }}).
