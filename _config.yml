@@ -1,0 +1,10 @@
+title: Eric Jestel
+description: Projects
+theme: minima
+header_pages:
+  - water-nn-surrogate/index.md
+  - water-nn-surrogate/data.md
+  - water-nn-surrogate/methods.md
+  - water-nn-surrogate/results.md
+  - water-nn-surrogate/conclusions.md
+  - water-nn-surrogate/about.md
